@@ -14,7 +14,10 @@ namespace Dloizides.Analyzers;
 public sealed class OneLineReturnAnalyzer : DiagnosticAnalyzer
 {
     private const string MaxLineLengthKey = "max_line_length";
+    private const string TabWidthKey = "tab_width";
+    private const string IndentSizeKey = "indent_size";
     private const int DefaultMaxLineLength = 120;
+    private const int DefaultTabWidth = 4;
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Descriptors.OneLineReturn);
 
@@ -37,7 +40,10 @@ public sealed class OneLineReturnAnalyzer : DiagnosticAnalyzer
         var condition = TextSpan.FromBounds(guard.SpanStart, guard.CloseParenToken.Span.End);
         if (!IsOnOneLine(text, condition) || !IsOnOneLine(text, returned.Span))
             return;
-        if (OneLineLength(text, guard, condition, returned) > MaxLineLength(context))
+        var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(guard.SyntaxTree);
+        var tabWidth = PositiveNumber(options, TabWidthKey) ?? PositiveNumber(options, IndentSizeKey) ?? DefaultTabWidth;
+        var maxLineLength = PositiveNumber(options, MaxLineLengthKey) ?? DefaultMaxLineLength;
+        if (Width(OneLineForm(text, guard, returned), tabWidth) > maxLineLength)
             return;
         context.ReportDiagnostic(Diagnostic.Create(Descriptors.OneLineReturn, guard.IfKeyword.GetLocation()));
     }
@@ -51,7 +57,7 @@ public sealed class OneLineReturnAnalyzer : DiagnosticAnalyzer
     private static bool HasCommentOrDirective(IfStatementSyntax guard) =>
         guard.DescendantTrivia()
             .Where(trivia => guard.Span.Contains(trivia.Span))
-            .Any(trivia => !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia));
+            .Any(trivia => !CommentTrivia.IsLayout(trivia));
 
     private static bool IsOnOneLine(SourceText text, TextSpan span)
     {
@@ -59,19 +65,22 @@ public sealed class OneLineReturnAnalyzer : DiagnosticAnalyzer
         return lines.Start.Line == lines.End.Line;
     }
 
-    private static int OneLineLength(SourceText text, IfStatementSyntax guard, TextSpan condition, ReturnStatementSyntax returned)
+    private static string OneLineForm(SourceText text, IfStatementSyntax guard, ReturnStatementSyntax returned)
     {
-        var before = guard.SpanStart - text.Lines.GetLineFromPosition(guard.SpanStart).Start;
-        var after = text.ToString(TextSpan.FromBounds(guard.Span.End, text.Lines.GetLineFromPosition(guard.Span.End).End)).TrimEnd();
-        return before + condition.Length + 1 + returned.Span.Length + after.Length;
+        var lineStart = text.Lines.GetLineFromPosition(guard.SpanStart).Start;
+        var lineEnd = text.Lines.GetLineFromPosition(guard.Span.End).End;
+        var upToCondition = text.ToString(TextSpan.FromBounds(lineStart, guard.CloseParenToken.Span.End));
+        var afterBlock = text.ToString(TextSpan.FromBounds(guard.Span.End, lineEnd)).TrimEnd();
+        return upToCondition + " " + text.ToString(returned.Span) + afterBlock;
     }
 
-    private static int MaxLineLength(SyntaxNodeAnalysisContext context)
-    {
-        var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.Node.SyntaxTree);
-        return options.TryGetValue(MaxLineLengthKey, out var value)
-            && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
-                ? limit
-                : DefaultMaxLineLength;
-    }
+    private static int Width(string line, int tabWidth) =>
+        line.Aggregate(0, (column, character) => column + (character == '\t' ? tabWidth - (column % tabWidth) : 1));
+
+    private static int? PositiveNumber(AnalyzerConfigOptions options, string key) =>
+        options.TryGetValue(key, out var value)
+        && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+        && number > 0
+            ? number
+            : null;
 }

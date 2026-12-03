@@ -106,6 +106,14 @@ public sealed class BaselinedRulesTargetsTests : IDisposable
         Assert.DoesNotContain(ruleId, properties.WarningsNotAsErrors, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void WarningsNotAsErrors_WithoutOptIn_ContainsOneLineReturn()
+    {
+        var properties = TargetsProbe.Evaluate(_directory, "<TreatWarningsAsErrors>true</TreatWarningsAsErrors>");
+
+        Assert.Contains("DLZ0037", properties.WarningsNotAsErrors, StringComparison.Ordinal);
+    }
+
     public void Dispose() =>Directory.Delete(_directory, recursive: true);
 
     private TargetsProperties Evaluate(string optIn) =>

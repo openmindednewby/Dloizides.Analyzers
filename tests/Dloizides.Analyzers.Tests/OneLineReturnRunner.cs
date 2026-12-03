@@ -16,17 +16,21 @@ internal static class OneLineReturnRunner
         + body
         + "\n            return 0;\n        }\n    }\n}\n";
 
-    public static async Task<IReadOnlyList<Diagnostic>> RunAsync(string source, string? maxLineLength = null)
+    public static async Task<IReadOnlyList<Diagnostic>> RunAsync(
+        string source,
+        string path = HouseRuleRunner.SamplePath,
+        OutputKind outputKind = OutputKind.DynamicallyLinkedLibrary,
+        IReadOnlyDictionary<string, string?>? editorConfig = null)
     {
         using var workspace = new AdhocWorkspace();
-        return await DiagnosticsAsync(Document(workspace, source), maxLineLength);
+        return await DiagnosticsAsync(Document(workspace, source, path, outputKind), editorConfig);
     }
 
     public static async Task<string> FixAsync(string source)
     {
         using var workspace = new AdhocWorkspace();
-        var document = Document(workspace, source);
-        var diagnostic = Assert.Single(await DiagnosticsAsync(document, maxLineLength: null));
+        var document = Document(workspace, source, HouseRuleRunner.SamplePath, OutputKind.DynamicallyLinkedLibrary);
+        var diagnostic = Assert.Single(await DiagnosticsAsync(document, editorConfig: null));
         var actions = new List<CodeAction>();
         var context = new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None);
         await new OneLineReturnCodeFixProvider().RegisterCodeFixesAsync(context);
@@ -35,21 +39,21 @@ internal static class OneLineReturnRunner
         return (await changed.GetTextAsync(CancellationToken.None)).ToString();
     }
 
-    private static Document Document(AdhocWorkspace workspace, string source) =>
+    private static Document Document(AdhocWorkspace workspace, string source, string path, OutputKind outputKind) =>
         workspace.CurrentSolution
             .AddProject("Sample", "Sample", LanguageNames.CSharp)
-            .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
+            .WithCompilationOptions(new CSharpCompilationOptions(outputKind))
             .AddMetadataReferences(PatternRunner.References)
-            .AddDocument("Sample.cs", SourceText.From(source), filePath: HouseRuleRunner.SamplePath);
+            .AddDocument("Sample.cs", SourceText.From(source), filePath: path);
 
-    private static async Task<IReadOnlyList<Diagnostic>> DiagnosticsAsync(Document document, string? maxLineLength)
+    private static async Task<IReadOnlyList<Diagnostic>> DiagnosticsAsync(Document document, IReadOnlyDictionary<string, string?>? editorConfig)
     {
         var compilation = (await document.Project.GetCompilationAsync(CancellationToken.None))!;
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
-        var values = maxLineLength is null
-            ? ImmutableDictionary<string, string>.Empty
-            : ImmutableDictionary<string, string>.Empty.Add("max_line_length", maxLineLength);
-        var options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, new GlobalOptionsProvider(values));
+        var values = (editorConfig ?? ImmutableDictionary<string, string?>.Empty)
+            .Where(entry => entry.Value is not null)
+            .ToImmutableDictionary(entry => entry.Key, entry => entry.Value!);
+        var options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, new TreeOptionsProvider(values));
         return await compilation
             .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new OneLineReturnAnalyzer()), options)
             .GetAnalyzerDiagnosticsAsync(CancellationToken.None);

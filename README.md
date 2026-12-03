@@ -138,7 +138,7 @@ Both DLZ rules skip assemblies whose name ends in `Tests` and generated paths, a
 
 | Rule | Reports |
 |---|---|
-| `DLZ0033` (0.22.0+) | NARROW-OPTIONS-1 extended: "a method takes the one settings value it reads, never the whole settings object". A constructor or method parameter of a non-generic class named `*Settings` / `*Options` with two or more public properties, whose every read (directly, through `!`, `?.`, or the field/local it is stored in) starts with the same property. Null checks are ignored; passing it on, returning it or calling a method on it reports nothing. Overrides, virtual/abstract members, interface implementations and extension `this` parameters are skipped. Reported at the parameter with the common chain (`'Admie.TimeZoneId'`). Same baseline `narrow-options-baseline.txt`. |
+| `DLZ0033` (0.22.0+) | NARROW-OPTIONS-1 extended: "a method takes the one settings value it reads, never the whole settings object". A constructor or method parameter of a non-generic class named `*Settings` / `*Options` with two or more public properties, whose every read (directly, through `!`, `?.`, or the field/local it is stored in) starts with the same property. Null checks are ignored; passing it on, returning it or calling a method on it reports nothing. Overrides, virtual/abstract members, interface implementations and extension `this` parameters are skipped. Reported at the parameter with the common chain (`'Mail.TimeZoneId'`). Same baseline `narrow-options-baseline.txt`. |
 | `DLZ0035` | DICT-BY-VALUE-1 "Never search a dictionary through its values; build the reverse lookup once". `Enumerable` `First`, `FirstOrDefault`, `Single`, `SingleOrDefault`, `Where`, `Any` or `Count` on an `IDictionary<,>` / `IReadOnlyDictionary<,>` (or a type implementing one) whose lambda reads its parameter's `.Value`; and `.Values.Contains(...)` / `ContainsValue(...)` inside a `for`/`foreach`/`while`/`do` of the same member. Reported at the method name. Baseline `dictionary-by-value-baseline.txt`. |
 | `DLZ0036` | NO-NULL-FORGIVE-1 "No `!` null-forgiving operator in production code". Every `!` null-forgiving operator, at the operator. Paths under `Migrations/` are skipped. Baseline `null-forgiving-baseline.txt`. |
 | `CA2208` | ARG-EXCEPTION-1 "An argument exception names a real parameter". .NET SDK rule raised to `error` in the packs globalconfig (0.22.0+), so `new ArgumentOutOfRangeException(nameof(lookup.SheetIndex))` fails the build. A repo that cannot fix its existing cases at bump time lowers it in its own `.editorconfig` with the count until it reaches zero. |
@@ -149,7 +149,7 @@ Both new DLZ rules skip assemblies whose name ends in `Tests` and generated path
 
 | Rule | Reports |
 |---|---|
-| `DLZ0037` | ONE-LINE-RETURN-1 "A guard that only returns is written on one line". An `if` without `else` whose braces hold exactly one `return`: write `if (done) return value;`. Reported at the `if`, as a suggestion, with a code fix. Quiet when a comment or directive is inside, the condition or value spans lines, the `if` is the unbraced body of another statement, or the one-line form is longer than `max_line_length` in `.editorconfig` (120 when unset or `off`). Generated paths and `Migrations/` are skipped. |
+| `DLZ0037` (0.24.0+) | ONE-LINE-RETURN-1 "A guard that only returns is written on one line". An `if` without `else` whose braces hold exactly one `return`: write `if (done) return value;`. Reported at the `if`, as a suggestion, with a code fix. Quiet when a comment or directive is inside, the condition or value spans lines, the `if` is the unbraced body of another statement, or the one-line form is longer than `max_line_length` in `.editorconfig` (120 when unset or `off`; a tab counts as `tab_width`, else `indent_size`, else 4). Generated paths and `Migrations/` are skipped. Listed in `WarningsNotAsErrors`. Conflicts with `csharp_prefer_braces = true`: IDE0011 puts the braces back, so set `csharp_prefer_braces = when_multiline`. |
 
 ## CANCEL-FORWARD-1 ("Pass the CancellationToken to every async call that accepts one")
 
@@ -193,7 +193,7 @@ Action words: get, add, list, search, save, send, edit, set, run, create, update
 
 Tokens that do not start with an action word pass: `deletion(s)`, `insertion`, `calculator`, `executions`, `v1`, `{id:guid}`. Residue: a verb that is not the leading token (`bulk-delete`) is not seen; a run-on noun missing from the list (`sendgrid`, `getaway`) is flagged and needs a justified suppression. Constants, interpolated strings and minimal-API `Map*` calls are not read.
 
-Measured before shipping (2026-10-26, grep estimate with the same word rules): 3 hits across the SaaS backend services, 2 in PROOViD AMLService. Hence warning, not error; consumers keep a frozen baseline and burn it down.
+Measured before shipping (2026-10-26, grep estimate with the same word rules): 5 hits across the backend services that use the package. Hence warning, not error; consumers keep a frozen baseline and burn it down.
 
 ## DLZ0020 (MGMT-PORT-1 "Management endpoints never share the public port")
 

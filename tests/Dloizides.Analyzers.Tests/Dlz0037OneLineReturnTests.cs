@@ -128,9 +128,52 @@ public class Dlz0037OneLineReturnTests
         var filler = new string('x', oneLineLength - (Indent + "if (a == 1) return \"\".Length;").Length);
         var body = Indent + "if (a == 1)\n" + Indent + "{\n" + Indent + "    return \"" + filler + "\".Length;\n" + Indent + "}";
 
-        var diagnostics = await OneLineReturnRunner.RunAsync(OneLineReturnRunner.InMethod(body), maxLineLength);
+        var editorConfig = new Dictionary<string, string?> { ["max_line_length"] = maxLineLength };
+
+        var diagnostics = await OneLineReturnRunner.RunAsync(OneLineReturnRunner.InMethod(body), editorConfig: editorConfig);
 
         Assert.Equal(expectedCount, diagnostics.Count);
+    }
+
+    [Theory]
+    [InlineData(DefaultLimit - 12, null, null, 1)]
+    [InlineData(DefaultLimit - 11, null, null, 0)]
+    [InlineData(DefaultLimit - 12, "8", null, 0)]
+    [InlineData(DefaultLimit - 12, null, "8", 0)]
+    [InlineData(DefaultLimit - 6, "2", "8", 1)]
+    [InlineData(DefaultLimit - 12, "0", "tab", 1)]
+    public async Task Analyze_WithThreeTabsBeforeTheGuard_CountsEachTabAtItsWidth(int statementLength, string? tabWidth, string? indentSize, int expectedCount)
+    {
+        var filler = new string('x', statementLength - "if (a == 1) return \"\".Length;".Length);
+        var body = "\t\t\tif (a == 1)\n\t\t\t{\n\t\t\t\treturn \"" + filler + "\".Length;\n\t\t\t}";
+        var editorConfig = new Dictionary<string, string?> { ["tab_width"] = tabWidth, ["indent_size"] = indentSize };
+
+        var diagnostics = await OneLineReturnRunner.RunAsync(OneLineReturnRunner.InMethod(body), editorConfig: editorConfig);
+
+        Assert.Equal(expectedCount, diagnostics.Count);
+    }
+
+    [Theory]
+    [InlineData("/repo/src/Migrations/20261203_Init.cs")]
+    [InlineData("/repo/src/obj/Debug/Sample.cs")]
+    [InlineData("/repo/src/Sample.Designer.cs")]
+    public async Task Analyze_WithGeneratedOrMigrationPath_ReportsNothing(string path)
+    {
+        var source = OneLineReturnRunner.InMethod("if (a == 1)\n{\n    return b;\n}");
+
+        var diagnostics = await OneLineReturnRunner.RunAsync(source, path);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task Analyze_WithGuardInTopLevelCode_ReportsDlz0037()
+    {
+        const string source = "if (args.Length == 1)\n{\n    return;\n}\nSystem.GC.Collect();\n";
+
+        var diagnostics = await OneLineReturnRunner.RunAsync(source, outputKind: OutputKind.ConsoleApplication);
+
+        Assert.Equal(Dlz0037, Assert.Single(diagnostics).Id);
     }
 
     [Fact]
