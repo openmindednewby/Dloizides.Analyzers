@@ -132,6 +132,15 @@ public static class Descriptors
         isEnabledByDefault: true,
         helpLinkUri: HelpLink);
 
+    public static readonly DiagnosticDescriptor OneLineReturn = new(
+        "DLZ0037",
+        "Write a guard that only returns on one line",
+        "Write this guard on one line without braces: if (condition) return value; (ONE-LINE-RETURN-1)",
+        Category,
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
+
     public static readonly DiagnosticDescriptor ExceptionFlow = new(
         "DLZ0028",
         "Never try/catch to test a parse",

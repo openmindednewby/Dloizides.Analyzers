@@ -145,6 +145,12 @@ Both DLZ rules skip assemblies whose name ends in `Tests` and generated paths, a
 
 Both new DLZ rules skip assemblies whose name ends in `Tests` and generated paths, are warnings listed in `WarningsNotAsErrors`, and with `<DloizidesBaselinedRulesAsErrors>true</DloizidesBaselinedRulesAsErrors>` and the rule's baseline present, that rule, DLZ0019 and DLZ0027 are errors.
 
+## DLZ0037 (ONE-LINE-RETURN-1)
+
+| Rule | Reports |
+|---|---|
+| `DLZ0037` | ONE-LINE-RETURN-1 "A guard that only returns is written on one line". An `if` without `else` whose braces hold exactly one `return`: write `if (done) return value;`. Reported at the `if`, as a suggestion, with a code fix. Quiet when a comment or directive is inside, the condition or value spans lines, the `if` is the unbraced body of another statement, or the one-line form is longer than `max_line_length` in `.editorconfig` (120 when unset or `off`). Generated paths and `Migrations/` are skipped. |
+
 ## CANCEL-FORWARD-1 ("Pass the CancellationToken to every async call that accepts one")
 
 `MA0040` (Meziantou) and `CA2016` (.NET SDK) ship at `error` in `Dloizides.Analyzers.packs.globalconfig` (0.17.0+), so a build fails when a method has a `CancellationToken` in scope and calls an overload that takes one without passing it. A repo that cannot fix its existing calls at bump time lowers them in its own `.editorconfig` and lists the count there until it reaches zero.
