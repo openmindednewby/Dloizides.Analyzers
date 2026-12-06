@@ -18,18 +18,18 @@ public class PublishBumpTargetsTests
     }
 
     [Fact]
-    public void SetVersionInPropsFile_WithBump_ChangesOnlyTheVersions()
+    public async Task SetVersionInPropsFile_WithBump_ChangesOnlyTheVersions()
     {
         var directory = Directory.CreateTempSubdirectory("publish-bump-").FullName;
         var props = Path.Combine(directory, PropsFile);
         File.WriteAllText(props, "<Project>\n  <PropertyGroup>\n    <Version>1.2.3</Version>\n    <AssemblyVersion>1.2.3.0</AssemblyVersion>\n    <FileVersion>1.2.3.0</FileVersion>\n  </PropertyGroup>\n</Project>\n");
 
-        RunSetVersion(props, "1.2.4");
+        await RunSetVersion(props, "1.2.4");
 
         Assert.Equal("<Project>\n  <PropertyGroup>\n    <Version>1.2.4</Version>\n    <AssemblyVersion>1.2.4.0</AssemblyVersion>\n    <FileVersion>1.2.4.0</FileVersion>\n  </PropertyGroup>\n</Project>\n", File.ReadAllText(props));
     }
 
-    private static void RunSetVersion(string props, string version)
+    private static async Task RunSetVersion(string props, string version)
     {
         var script = Path.Combine(RepoRoot(), "publish.ps1");
         var command = "$ast = [System.Management.Automation.Language.Parser]::ParseFile($env:BUMP_SCRIPT, [ref]$null, [ref]$null); "
@@ -45,9 +45,20 @@ public class PublishBumpTargetsTests
         start.Environment["BUMP_PROPS"] = props;
         start.Environment["BUMP_VERSION"] = version;
         using var process = Process.Start(start) ?? throw new InvalidOperationException("powershell did not start");
-        var error = process.StandardError.ReadToEnd();
-        Assert.True(process.WaitForExit(PowerShellTimeoutMs), "powershell did not finish");
-        Assert.True(process.ExitCode == 0, error);
+        using var timeout = new CancellationTokenSource(PowerShellTimeoutMs);
+        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var error = process.StandardError.ReadToEndAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+
+        Assert.True(process.ExitCode == 0, await output + await error);
     }
 
     private static string RepoRoot()
