@@ -122,11 +122,27 @@
       <WarningsAsErrors>$(WarningsAsErrors);DLZ0021</WarningsAsErrors>
     </PropertyGroup>
   </Target>
-  <Target Name="DloizidesDryCopies" AfterTargets="Build" Condition="'$(DloizidesEnableDryCheck)' != 'false' And '$(OutputType)' == 'Exe' And '$(IsTestProject)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(ContinuousIntegrationBuild)' != 'true'">
+  <PropertyGroup>
+    <_DloizidesDryApplies Condition="'$(OutputType)' == 'Exe' And '$(IsTestProject)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(ContinuousIntegrationBuild)' != 'true'">true</_DloizidesDryApplies>
+    <_DloizidesDryStamp>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'dloizides-dry.stamp'))</_DloizidesDryStamp>
+  </PropertyGroup>
+  <Target Name="DloizidesDryRoot">
     <PropertyGroup>
       <_DloizidesDryRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'personalServerNotes/scripts/check-duplication.mjs'))</_DloizidesDryRoot>
     </PropertyGroup>
+  </Target>
+  <Target Name="DloizidesDryCopiesSkipped" AfterTargets="Build" DependsOnTargets="DloizidesDryRoot" Condition="'$(DloizidesEnableDryCheck)' == 'false' And '$(_DloizidesDryApplies)' == 'true'">
+    <Message Importance="high" Text="COPY-ONCE-1: duplicate check skipped (DloizidesEnableDryCheck=false)" />
+    <WriteLinesToFile Condition="'$(_DloizidesDryRoot)' != '' And Exists('$(_DloizidesDryRoot)/.claude/hooks')" File="$(_DloizidesDryRoot)/.claude/hooks/.dry-skip.log" Lines="$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))&#9;$(MSBuildProjectDirectory)&#9;DloizidesEnableDryCheck=false" ContinueOnError="WarnAndContinue" />
+  </Target>
+  <Target Name="DloizidesDryCopies" AfterTargets="Build" DependsOnTargets="DloizidesDryRoot" Inputs="@(Compile);$(MSBuildProjectFullPath)" Outputs="$(_DloizidesDryStamp)" Condition="'$(DloizidesEnableDryCheck)' != 'false' And '$(_DloizidesDryApplies)' == 'true'">
     <Message Importance="high" Condition="'$(_DloizidesDryRoot)' == ''" Text="COPY-ONCE-1: duplicate check skipped, no personalServerNotes/scripts/check-duplication.mjs above $(MSBuildProjectDirectory)" />
-    <Exec Condition="'$(_DloizidesDryRoot)' != ''" Command="node &quot;$(_DloizidesDryRoot)/personalServerNotes/scripts/check-duplication.mjs&quot; --target-of &quot;$(MSBuildProjectDirectory)&quot;" />
+    <Message Importance="high" Condition="'$(_DloizidesDryRoot)' != ''" Text="COPY-ONCE-1: duplicate check (DRY step) for $(MSBuildProjectDirectory)" />
+    <Exec Condition="'$(_DloizidesDryRoot)' != ''" Command="node &quot;$(_DloizidesDryRoot)/personalServerNotes/scripts/check-duplication.mjs&quot; --target-of &quot;$(MSBuildProjectDirectory)&quot;" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" Timeout="900000">
+      <Output TaskParameter="ExitCode" PropertyName="_DloizidesDryExit" />
+    </Exec>
+    <Error Condition="'$(_DloizidesDryExit)' == '1'" Text="COPY-ONCE-1: new copy found by check-duplication.mjs; extract it into one shared helper (package-scope.md)" />
+    <Message Importance="high" Condition="'$(_DloizidesDryExit)' != '' And '$(_DloizidesDryExit)' != '0' And '$(_DloizidesDryExit)' != '1'" Text="COPY-ONCE-1: duplicate check could not run (exit $(_DloizidesDryExit)); build continues" />
+    <Touch Condition="'$(_DloizidesDryExit)' == '0' Or '$(_DloizidesDryRoot)' == ''" Files="$(_DloizidesDryStamp)" AlwaysCreate="true" ContinueOnError="true" />
   </Target>
 </Project>
