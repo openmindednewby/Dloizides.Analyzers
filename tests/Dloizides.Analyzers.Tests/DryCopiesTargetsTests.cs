@@ -11,34 +11,34 @@ public sealed class DryCopiesTargetsTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("dlz-dry-").FullName;
 
     [Fact]
-    public void Build_WhenCheckFindsNewCopy_Fails()
+    public async Task Build_WhenCheckFindsNewCopy_Fails()
     {
         WriteCheck("process.exit(1);");
 
-        var run = Build(string.Empty);
+        var run = await BuildAsync(string.Empty);
 
         Assert.NotEqual(0, run.ExitCode);
         Assert.Contains("COPY-ONCE-1: new copy found", run.Output, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Build_WhenCheckCannotRun_WarnsAndPasses()
+    public async Task Build_WhenCheckCannotRun_WarnsAndPasses()
     {
         WriteCheck("process.exit(2);");
 
-        var run = Build(string.Empty);
+        var run = await BuildAsync(string.Empty);
 
         Assert.True(run.ExitCode == 0, run.Output);
         Assert.Contains("could not run (exit 2)", run.Output, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Build_WithUnchangedInputsAfterPass_SkipsTheStep()
+    public async Task Build_WithUnchangedInputsAfterPass_SkipsTheStep()
     {
         WriteCheck("process.exit(0);");
-        var first = Build(string.Empty);
+        var first = await BuildAsync(string.Empty);
 
-        var second = Build(string.Empty);
+        var second = await BuildAsync(string.Empty);
 
         Assert.Contains(StepLine, first.Output, StringComparison.Ordinal);
         Assert.True(second.ExitCode == 0, second.Output);
@@ -46,16 +46,28 @@ public sealed class DryCopiesTargetsTests : IDisposable
     }
 
     [Fact]
-    public void Build_WithDryCheckSwitchedOff_LogsTheSkip()
+    public async Task Build_WithDryCheckSwitchedOff_LogsTheSkip()
     {
         WriteCheck("process.exit(1);");
         Directory.CreateDirectory(Path.Combine(_root, ".claude", "hooks"));
 
-        var run = Build("<DloizidesEnableDryCheck>false</DloizidesEnableDryCheck>");
+        var run = await BuildAsync("<DloizidesEnableDryCheck>false</DloizidesEnableDryCheck>");
 
         Assert.True(run.ExitCode == 0, run.Output);
         Assert.Contains("skipped (DloizidesEnableDryCheck=false)", run.Output, StringComparison.Ordinal);
         Assert.Contains("DloizidesEnableDryCheck=false", File.ReadAllText(Path.Combine(_root, ".claude", "hooks", ".dry-skip.log")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Build_WithAbsoluteIntermediatePath_WritesTheStampThere()
+    {
+        WriteCheck("process.exit(0);");
+        var intermediate = Directory.CreateDirectory(Path.Combine(_root, "abs-obj")).FullName;
+
+        var run = await BuildAsync($"<BaseIntermediateOutputPath>{intermediate}/</BaseIntermediateOutputPath>");
+
+        Assert.True(run.ExitCode == 0, run.Output);
+        Assert.True(File.Exists(Path.Combine(intermediate, "dloizides-dry.stamp")), run.Output);
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
@@ -74,7 +86,7 @@ public sealed class DryCopiesTargetsTests : IDisposable
         File.WriteAllText(Path.Combine(scripts, "check-duplication.mjs"), body + "\n");
     }
 
-    private BuildRun Build(string propertiesXml)
+    private async Task<BuildRun> BuildAsync(string propertiesXml)
     {
         var app = Directory.CreateDirectory(Path.Combine(_root, "apps", "demo")).FullName;
         Directory.CreateDirectory(Path.Combine(app, "obj"));
@@ -103,9 +115,20 @@ public sealed class DryCopiesTargetsTests : IDisposable
             RedirectStandardError = true,
         };
         using var process = Process.Start(start) ?? throw new InvalidOperationException("dotnet msbuild did not start");
-        var output = process.StandardOutput.ReadToEnd();
-        Assert.True(process.WaitForExit(MsBuildTimeoutMs), "dotnet msbuild did not finish");
-        return new BuildRun(process.ExitCode, output);
+        using var timeout = new CancellationTokenSource(MsBuildTimeoutMs);
+        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var error = process.StandardError.ReadToEndAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+
+        return new BuildRun(process.ExitCode, await output + await error);
     }
 
     private sealed record BuildRun(int ExitCode, string Output);

@@ -124,7 +124,7 @@
   </Target>
   <PropertyGroup>
     <_DloizidesDryApplies Condition="'$(OutputType)' == 'Exe' And '$(IsTestProject)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(ContinuousIntegrationBuild)' != 'true'">true</_DloizidesDryApplies>
-    <_DloizidesDryStamp>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)dloizides-dry.stamp</_DloizidesDryStamp>
+    <_DloizidesDryStamp>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'dloizides-dry.stamp'))</_DloizidesDryStamp>
   </PropertyGroup>
   <Target Name="DloizidesDryRoot">
     <PropertyGroup>
