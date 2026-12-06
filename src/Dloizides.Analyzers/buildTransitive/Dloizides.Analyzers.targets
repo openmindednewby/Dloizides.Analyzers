@@ -122,4 +122,11 @@
       <WarningsAsErrors>$(WarningsAsErrors);DLZ0021</WarningsAsErrors>
     </PropertyGroup>
   </Target>
+  <Target Name="DloizidesDryCopies" AfterTargets="Build" Condition="'$(DloizidesEnableDryCheck)' != 'false' And '$(OutputType)' == 'Exe' And '$(IsTestProject)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(ContinuousIntegrationBuild)' != 'true'">
+    <PropertyGroup>
+      <_DloizidesDryRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'personalServerNotes/scripts/check-duplication.mjs'))</_DloizidesDryRoot>
+    </PropertyGroup>
+    <Message Importance="high" Condition="'$(_DloizidesDryRoot)' == ''" Text="COPY-ONCE-1: duplicate check skipped, no personalServerNotes/scripts/check-duplication.mjs above $(MSBuildProjectDirectory)" />
+    <Exec Condition="'$(_DloizidesDryRoot)' != ''" Command="node &quot;$(_DloizidesDryRoot)/personalServerNotes/scripts/check-duplication.mjs&quot; --target-of &quot;$(MSBuildProjectDirectory)&quot;" />
+  </Target>
 </Project>
