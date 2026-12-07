@@ -48,12 +48,19 @@ public sealed class StaticPureAnalyzer : DiagnosticAnalyzer
     private static IEnumerable<Diagnostic> Violations(SemanticModel model, TypeDeclarationSyntax type, CancellationToken cancellationToken)
     {
         var compositionRoot = CompositionRootMembers.Of(model, type, cancellationToken);
-        return type.Members
+        var members = type.Members
             .Where(member => member is not BaseTypeDeclarationSyntax && !compositionRoot.Contains(member))
+            .ToList();
+        var effects = members
             .SelectMany(member => member.DescendantNodes())
             .Where(node => node is SimpleNameSyntax or BaseObjectCreationExpressionSyntax or ElementAccessExpressionSyntax)
-            .Select(node => ToDiagnostic(type, node, model.GetSymbolInfo(node, cancellationToken).Symbol))
-            .OfType<Diagnostic>();
+            .Select(node => ToDiagnostic(type, node, model.GetSymbolInfo(node, cancellationToken).Symbol));
+        var services = members
+            .OfType<MethodDeclarationSyntax>()
+            .SelectMany(method => method.ParameterList.Parameters)
+            .Where(parameter => !parameter.Modifiers.Any(SyntaxKind.ThisKeyword))
+            .Select(parameter => ToServiceDiagnostic(type, parameter, model.GetDeclaredSymbol(parameter, cancellationToken)));
+        return effects.Concat(services).OfType<Diagnostic>();
     }
 
     private static Diagnostic? ToDiagnostic(BaseTypeDeclarationSyntax type, SyntaxNode node, ISymbol? symbol)
@@ -63,4 +70,9 @@ public sealed class StaticPureAnalyzer : DiagnosticAnalyzer
             ? null
             : Diagnostic.Create(Descriptors.StaticPure, node.GetLocation(), type.Identifier.Text, effect, symbol.ContainingType.Name + "." + symbol.Name);
     }
+
+    private static Diagnostic? ToServiceDiagnostic(BaseTypeDeclarationSyntax type, ParameterSyntax parameter, IParameterSymbol? symbol) =>
+        symbol is not null && StaticPureSymbols.IsServiceInterface(symbol.Type)
+            ? Diagnostic.Create(Descriptors.StaticPure, parameter.GetLocation(), type.Identifier.Text, StaticPureSymbols.TakesService, symbol.Type.Name + " " + symbol.Name)
+            : null;
 }

@@ -19,6 +19,7 @@ public sealed class Dlz0026StaticPureTests
         namespace Microsoft.AspNetCore.Routing { public interface IEndpointRouteBuilder { System.IServiceProvider ServiceProvider { get; } } }
         namespace Microsoft.Extensions.Hosting { public interface IHostApplicationBuilder { Microsoft.Extensions.Configuration.IConfiguration Configuration { get; } } }
         namespace Microsoft.Extensions.Options { public sealed class OptionsBuilder<T> { } }
+        namespace Microsoft.Extensions.Logging { public interface ILogger { } }
         namespace Jobs { public sealed class JobsBuilder { public Microsoft.Extensions.DependencyInjection.IServiceCollection Services => default!; } }
         namespace Sample
         {
@@ -28,6 +29,7 @@ public sealed class Dlz0026StaticPureTests
             using Microsoft.AspNetCore.Routing;
             using Microsoft.Extensions.Hosting;
             using Microsoft.Extensions.Options;
+            using Microsoft.Extensions.Logging;
             using Jobs;
 
         """;
@@ -57,6 +59,8 @@ public sealed class Dlz0026StaticPureTests
     [InlineData("public static class Setup { public static IServiceCollection AddShop(this IServiceCollection services) { _ = Stamp(); return services; } internal static object Stamp() => System.DateTime.UtcNow; }")]
     [InlineData("public static partial class Paths { public static string Read(string path) => System.IO.File.ReadAllText(path); }")]
     [InlineData("public static class Outer { public static class Inner { public static object Stamp() => System.DateTime.UtcNow; } }")]
+    [InlineData("public interface IInfluxQueryService { } public static class FluxBuilder { public static string Build(IInfluxQueryService q, string field) => field; }")]
+    [InlineData("public interface IOrderRepository { } public static class Orders { private static int Count(IOrderRepository orders) => 0; }")]
     public async Task Analyze_WithImpureAccessInStaticClass_ReportsDlz0026(string type)
     {
         var ids = await HouseRuleRunner.IdsAsync(new StaticPureAnalyzer(), Stubs + type + Close);
@@ -81,6 +85,12 @@ public sealed class Dlz0026StaticPureTests
     [InlineData("public static class Setup { public static IServiceCollection AddShop(this IServiceCollection services, IConfiguration configuration) { _ = Read(configuration); return services; } private static string Read(IConfiguration configuration) => configuration[\"X\"]; }")]
     [InlineData("public static class Setup { public static IServiceCollection AddShop(this IServiceCollection services) { System.Action<System.Net.Http.HttpClient> configure = client => client.Timeout = System.TimeSpan.Zero; return services; } }")]
     [InlineData("public static class Setup { public static IServiceCollection AddShop(this IServiceCollection services) { System.Func<System.IServiceProvider, object> factory = Make; return services; } private static object Make(System.IServiceProvider provider) => provider.GetRequiredService<object>(); }")]
+    [InlineData("public static class Lists { public static int Total(this System.Collections.Generic.IReadOnlyList<int> items, System.Collections.Generic.IEnumerable<int> more) => items.Count; }")]
+    [InlineData("public static class Logs { public static void Note(this ILogger logger, ILogger other) { } }")]
+    [InlineData("public static class Fmt { public static string Show(System.IFormatProvider provider, System.IServiceProvider services) => string.Empty; }")]
+    [InlineData("public interface IShopService { } public static class Setup { public static IServiceCollection AddShop(this IServiceCollection services, IShopService shop) => services; }")]
+    [InlineData("public interface IShopService { } public static class ShopExtensions { public static string Name(this IShopService shop) => string.Empty; }")]
+    [InlineData("public interface IShape { } public static class Geometry { public static int Area(IShape shape) => 0; }")]
     public async Task Analyze_WithPureStaticOrHostSetup_ReportsNothing(string type)
     {
         var ids = await HouseRuleRunner.IdsAsync(new StaticPureAnalyzer(), Stubs + type + Close);

@@ -55,6 +55,21 @@ public sealed class BaselinedRulesTargetsTests : IDisposable
     }
 
     [Fact]
+    public void BaselinedRulesAsErrors_WithOptInAndMutableStaticBaseline_EscalatesDlz0025()
+    {
+        var mutableStatic = Path.Combine(_directory, "mutable-static-baseline.txt");
+        File.WriteAllText(mutableStatic, string.Empty);
+
+        var properties = TargetsProbe.Evaluate(
+            _directory,
+            "<DloizidesBaselinedRulesAsErrors>true</DloizidesBaselinedRulesAsErrors>",
+            $"<AdditionalFiles Include=\"{mutableStatic}\" />");
+
+        Assert.Contains("DLZ0025;DLZ0019;DLZ0027", properties.WarningsAsErrors, StringComparison.Ordinal);
+        Assert.DoesNotContain("DLZ0025", properties.WarningsNotAsErrors, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BaselinedRulesAsErrors_WithOptInAndExceptionFlowBaseline_EscalatesDlz0028()
     {
         var exceptionFlow = Path.Combine(_directory, "exception-flow-baseline.txt");

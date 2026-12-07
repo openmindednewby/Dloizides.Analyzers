@@ -7,6 +7,8 @@ namespace Dloizides.Analyzers.Rules;
 
 internal static class StaticPureSymbols
 {
+    public const string TakesService = "takes a service parameter";
+
     private const string DoesIo = "does I/O";
     private const string ReadsClock = "reads the clock";
     private const string ReadsEnvironment = "reads the environment";
@@ -14,6 +16,8 @@ internal static class StaticPureSymbols
     private const string ResolvesServices = "resolves services";
     private const string EnvironmentVariablePrefix = "GetEnvironmentVariable";
     private const string DateTimeType = "System.DateTime";
+    private const string SystemNamespace = "System.";
+    private const string MicrosoftNamespace = "Microsoft.";
     private const string DateTimeOffsetType = "System.DateTimeOffset";
     private const string EnvironmentType = "System.Environment";
 
@@ -24,6 +28,8 @@ internal static class StaticPureSymbols
     private static readonly HashSet<string> ServiceLookups = new(StringComparer.Ordinal)
         { "GetService", "GetRequiredService", "GetServices", "GetKeyedService", "GetRequiredKeyedService", "GetKeyedServices" };
 
+    private static readonly string[] ServiceSuffixes = { "Service", "Repository", "Store", "Client", "Gateway", "Provider" };
+
     private static readonly HashSet<string> ConfigurationTypes = new(StringComparer.Ordinal) { "Microsoft.Extensions.Configuration.IConfiguration" };
     private static readonly HashSet<string> ServiceProviderTypes = new(StringComparer.Ordinal) { "System.IServiceProvider" };
 
@@ -33,6 +39,15 @@ internal static class StaticPureSymbols
         IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol => MemberEffect(symbol),
         _ => null,
     };
+
+    public static bool IsServiceInterface(ITypeSymbol type)
+    {
+        var name = TypeNames.FullName(type);
+        return type.TypeKind == TypeKind.Interface
+            && !name.StartsWith(SystemNamespace, StringComparison.Ordinal)
+            && !name.StartsWith(MicrosoftNamespace, StringComparison.Ordinal)
+            && System.Array.Exists(ServiceSuffixes, suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal));
+    }
 
     private static string? ConstructorEffect(IMethodSymbol constructor)
     {

@@ -35,6 +35,15 @@
       <WarningsAsErrors>$(WarningsAsErrors);DLZ0026;DLZ0019;DLZ0027</WarningsAsErrors>
     </PropertyGroup>
   </Target>
+  <Target Name="DloizidesMutableStaticAsErrors" BeforeTargets="CoreCompile" Condition="'$(DloizidesBaselinedRulesAsErrors)' == 'true'">
+    <ItemGroup>
+      <_DloizidesMutableStaticBaseline Include="@(AdditionalFiles)" Condition="Exists('%(FullPath)') And '%(Filename)%(Extension)' == 'mutable-static-baseline.txt'" />
+    </ItemGroup>
+    <PropertyGroup Condition="'@(_DloizidesMutableStaticBaseline)' != ''">
+      <WarningsNotAsErrors>$(WarningsNotAsErrors.Replace(';DLZ0025', '').Replace(';DLZ0019', '').Replace(';DLZ0027', ''))</WarningsNotAsErrors>
+      <WarningsAsErrors>$(WarningsAsErrors);DLZ0025;DLZ0019;DLZ0027</WarningsAsErrors>
+    </PropertyGroup>
+  </Target>
   <Target Name="DloizidesExceptionFlowAsErrors" BeforeTargets="CoreCompile" Condition="'$(DloizidesBaselinedRulesAsErrors)' == 'true'">
     <ItemGroup>
       <_DloizidesExceptionFlowBaseline Include="@(AdditionalFiles)" Condition="Exists('%(FullPath)') And '%(Filename)%(Extension)' == 'exception-flow-baseline.txt'" />

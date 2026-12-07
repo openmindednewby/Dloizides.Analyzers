@@ -8,6 +8,8 @@ namespace Dloizides.Analyzers.Tests;
 public class Dlz0025MutableStaticTests
 {
     private const string Dlz0025 = "DLZ0025";
+    private const string Dlz0019 = "DLZ0019";
+    private const string Holder = "public sealed class Holder { private static int _runs; }";
 
     [Theory]
     [InlineData("private static bool _enableFose;")]
@@ -38,7 +40,7 @@ public class Dlz0025MutableStaticTests
     }
 
     [Fact]
-    public async Task Analyze_WithWritableStaticInTestAssembly_ReportsNothing()
+    public async Task Analyze_WithWritableStaticInTestAssembly_ReportsDlz0025()
     {
         var tree = CSharpSyntaxTree.ParseText("public sealed class Fixture { private static int _runs; }");
         var compilation = CSharpCompilation.Create(
@@ -50,6 +52,26 @@ public class Dlz0025MutableStaticTests
 
         var diagnostics = await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
 
-        Assert.Empty(diagnostics);
+        Assert.Equal(new[] { Dlz0025 }, diagnostics.Select(diagnostic => diagnostic.Id));
+    }
+
+    [Fact]
+    public async Task Analyze_WithViolationsAtBaselineCount_ReportsNothing()
+    {
+        var baseline = new InMemoryAdditionalText("/repo/mutable-static-baseline.txt", "src/Sample.cs 1");
+
+        var ids = await HouseRuleRunner.IdsAsync(new MutableStaticAnalyzer(), Holder, HouseRuleRunner.SamplePath, baseline);
+
+        Assert.Empty(ids);
+    }
+
+    [Fact]
+    public async Task Analyze_WithViolationsBelowBaselineCount_ReportsDlz0019()
+    {
+        var baseline = new InMemoryAdditionalText("/repo/mutable-static-baseline.txt", "src/Sample.cs 2");
+
+        var ids = await HouseRuleRunner.IdsAsync(new MutableStaticAnalyzer(), Holder, HouseRuleRunner.SamplePath, baseline);
+
+        Assert.Equal(new[] { Dlz0019 }, ids);
     }
 }
