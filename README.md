@@ -119,6 +119,12 @@ Baseline: `exception-flow-baseline.txt` as an AdditionalFile, same shrink-only f
 |---|---|
 | `DLZ0039` | A `DateTime` / `DateTimeOffset` `Parse`, `ParseExact`, `TryParse` or `TryParseExact` whose constant `DateTimeStyles` argument has `AdjustToUniversal` but neither `AssumeUniversal` nor `AssumeLocal`: a text with no offset is read as server-local time and shifted. Warning, listed in `WarningsNotAsErrors`. |
 
+## DLZ0040 (BEHAVIOUR-IN-DATA-1 "A record that carries Func callbacks is an interface; data is created with new, behaviour is injected")
+
+| Rule | Reports |
+|---|---|
+| `DLZ0040` | A `record` or `record struct` with a positional parameter, auto-property or field whose type is a delegate (`Func<>`, `Action<>`, `Predicate<>` or any declared delegate), once per member. Classes, interfaces, `Expression<Func<>>`, methods and computed (bodied) properties are not reported. Replace the callback with an interface the owner implements and inject it. Warning, listed in `WarningsNotAsErrors`. |
+
 ## Nullable warnings at error (NULLABLE-ERROR-1 "Nullable warnings CS8600-CS8625 are errors")
 
 The shipped `Dloizides.Analyzers.packs.globalconfig` sets `CS8600` through `CS8625` to `error` (0.26.0+). They only fire where `<Nullable>enable</Nullable>` is on.

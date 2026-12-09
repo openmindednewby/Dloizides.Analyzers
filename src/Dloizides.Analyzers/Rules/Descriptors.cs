@@ -168,6 +168,15 @@ public static class Descriptors
         isEnabledByDefault: true,
         helpLinkUri: HelpLink);
 
+    public static readonly DiagnosticDescriptor BehaviourInData = new(
+        "DLZ0040",
+        "A record carries data, not callbacks",
+        "'{0}' on record '{1}' is a delegate ({2}): a record carries data created with new; use an interface the owner implements and inject it (BEHAVIOUR-IN-DATA-1)",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
+
     private const string Category = "Maintainability";
     private const string HelpLink = "https://github.com/openmindednewby/Dloizides.Analyzers#readme";
 
