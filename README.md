@@ -107,6 +107,22 @@ Baseline: `static-pure-baseline.txt` as an AdditionalFile, same shrink-only form
 
 Baseline: `exception-flow-baseline.txt` as an AdditionalFile, same shrink-only format as DLZ0016; with `<DloizidesBaselinedRulesAsErrors>true</DloizidesBaselinedRulesAsErrors>` and that file present, DLZ0028, DLZ0019 and DLZ0027 are errors.
 
+## DLZ0038 (AWAIT-IN-SCOPE-1 "A Task returned inside try or using is awaited")
+
+| Rule | Reports |
+|---|---|
+| `DLZ0038` | A `return` of a `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` without `await` inside a `try` block, inside a `catch` of a `try` that has a `finally`, inside a `using` statement, or after a `using` declaration in an enclosing block of the same method. The scope ends before the Task does, so the catch never sees its exception and the disposable is gone while it runs. `Task.CompletedTask`, `Task.From*` and `default` are not reported; lambdas and local functions are judged on their own. Warning, listed in `WarningsNotAsErrors`. |
+
+## DLZ0039 (UTC-PARSE-1 "AdjustToUniversal is paired with AssumeUniversal")
+
+| Rule | Reports |
+|---|---|
+| `DLZ0039` | A `DateTime` / `DateTimeOffset` `Parse`, `ParseExact`, `TryParse` or `TryParseExact` whose constant `DateTimeStyles` argument has `AdjustToUniversal` but neither `AssumeUniversal` nor `AssumeLocal`: a text with no offset is read as server-local time and shifted. Warning, listed in `WarningsNotAsErrors`. |
+
+## Nullable warnings at error (NULLABLE-ERROR-1 "Nullable warnings CS8600-CS8625 are errors")
+
+The shipped `Dloizides.Analyzers.packs.globalconfig` sets `CS8600` through `CS8625` to `error` (0.26.0+). They only fire where `<Nullable>enable</Nullable>` is on.
+
 ## DLZ0029 (SEALED-RECORD-1 "A record nothing derives from is sealed")
 
 | Rule | Reports |

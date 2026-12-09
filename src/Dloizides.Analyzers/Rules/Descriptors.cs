@@ -150,6 +150,24 @@ public static class Descriptors
         isEnabledByDefault: true,
         helpLinkUri: HelpLink);
 
+    public static readonly DiagnosticDescriptor ReturnWithoutAwait = new(
+        "DLZ0038",
+        "Await a Task returned inside try or using",
+        "'{0}' returns a Task without await inside {1}: the {1} ends before the Task does; write return await (AWAIT-IN-SCOPE-1)",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
+
+    public static readonly DiagnosticDescriptor AdjustWithoutAssumeUniversal = new(
+        "DLZ0039",
+        "AdjustToUniversal needs AssumeUniversal",
+        "DateTimeStyles.AdjustToUniversal without AssumeUniversal reads a text with no offset as local time: add DateTimeStyles.AssumeUniversal (UTC-PARSE-1)",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
+
     private const string Category = "Maintainability";
     private const string HelpLink = "https://github.com/openmindednewby/Dloizides.Analyzers#readme";
 
